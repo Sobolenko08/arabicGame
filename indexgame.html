@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Угадай арабскую букву</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    :root{--bg:#0f0f0f;--surface:#1a1a1a;--card:#222;--accent:#6c63ff;--green:#43e97b;--red:#ff6584;--text:#e0e0e0;--muted:#888;}
+    body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1rem;}
+
+    h1{font-size:1.8rem;font-weight:800;margin-bottom:.3rem;text-align:center;}
+    h1 span{color:var(--accent);}
+    .subtitle{color:var(--muted);font-size:.9rem;margin-bottom:2rem;}
+
+    /* HUD */
+    .hud{display:flex;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;justify-content:center;}
+    .hud-item{background:var(--surface);border:1px solid #2a2a2a;border-radius:50px;padding:.4rem 1.2rem;font-size:.85rem;display:flex;align-items:center;gap:.4rem;}
+    .hud-item span{color:var(--accent);font-weight:700;font-size:1rem;}
+
+    /* Timer bar */
+    .timer-wrap{width:100%;max-width:480px;height:6px;background:#2a2a2a;border-radius:3px;margin-bottom:1.5rem;overflow:hidden;}
+    .timer-bar{height:100%;background:var(--accent);border-radius:3px;transition:width .1s linear;}
+
+    /* Card */
+    .card{background:var(--surface);border-radius:24px;padding:2.5rem 2rem;width:100%;max-width:480px;border:1px solid #2a2a2a;text-align:center;margin-bottom:1.5rem;}
+    .arabic-letter{font-size:7rem;line-height:1;margin-bottom:.5rem;transition:transform .3s;}
+    .card:hover .arabic-letter{transform:scale(1.05);}
+    .transliteration{color:var(--muted);font-size:.9rem;}
+
+    /* Options */
+    .options{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;width:100%;max-width:480px;}
+    .opt-btn{background:var(--surface);border:1px solid #333;color:var(--text);padding:1rem;border-radius:14px;font-size:1rem;cursor:pointer;transition:all .2s;font-weight:500;}
+    .opt-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent);transform:translateY(-2px);}
+    .opt-btn.correct{background:#43e97b20;border-color:var(--green);color:var(--green);}
+    .opt-btn.wrong{background:#ff658420;border-color:var(--red);color:var(--red);}
+    .opt-btn:disabled{cursor:default;}
+
+    /* Feedback */
+    .feedback{font-size:1.1rem;font-weight:600;height:1.5rem;margin-top:1rem;transition:all .3s;}
+    .feedback.correct{color:var(--green);}
+    .feedback.wrong{color:var(--red);}
+
+    /* Screens */
+    .screen{display:none;flex-direction:column;align-items:center;text-align:center;}
+    .screen.active{display:flex;}
+
+    /* Start / End */
+    .big-emoji{font-size:5rem;margin-bottom:1rem;}
+    .screen h2{font-size:2rem;font-weight:800;margin-bottom:.5rem;}
+    .screen p{color:var(--muted);margin-bottom:2rem;max-width:360px;line-height:1.6;}
+    .btn{background:var(--accent);color:#fff;border:none;padding:.9rem 2.5rem;border-radius:50px;font-size:1rem;cursor:pointer;font-weight:600;transition:all .3s;}
+    .btn:hover{background:#5a52e0;transform:translateY(-2px);}
+    .btn-outline{background:transparent;color:var(--text);border:1px solid #444;margin-left:.8rem;}
+    .btn-outline:hover{border-color:var(--accent);color:var(--accent);}
+
+    /* Score breakdown */
+    .score-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:2rem;width:100%;max-width:380px;}
+    .score-item{background:var(--surface);border:1px solid #2a2a2a;border-radius:16px;padding:1.2rem .5rem;}
+    .score-item .val{font-size:2rem;font-weight:800;color:var(--accent);}
+    .score-item .lbl{color:var(--muted);font-size:.75rem;margin-top:.2rem;}
+
+    /* Progress dots */
+    .dots{display:flex;gap:.4rem;margin-bottom:1rem;flex-wrap:wrap;justify-content:center;}
+    .dot{width:10px;height:10px;border-radius:50%;background:#2a2a2a;}
+    .dot.correct{background:var(--green);}
+    .dot.wrong{background:var(--red);}
+    .dot.current{background:var(--accent);}
+
+    /* Level badge */
+    .level-badge{background:linear-gradient(135deg,var(--accent),#ff6584);color:#fff;padding:.3rem .9rem;border-radius:50px;font-size:.75rem;font-weight:700;margin-bottom:1rem;}
+  </style>
+</head>
+<body>
+
+<!-- START SCREEN -->
+<div class="screen active" id="screen-start">
+  <div class="big-emoji">🔤</div>
+  <h2>Угадай <span style="color:var(--accent)">арабскую</span> букву</h2>
+  <p>Смотри на букву и выбирай правильное название. 10 вопросов, таймер, очки!</p>
+  <div>
+    <button class="btn" onclick="startGame('easy')">🟢 Легко</button>
+    <button class="btn btn-outline" onclick="startGame('hard')">🔴 Сложно</button>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div class="screen" id="screen-game">
+  <h1>🔤 Угадай <span>букву</span></h1>
+  <p class="subtitle">Выбери правильное название арабской буквы</p>
+
+  <div class="hud">
+    <div class="hud-item">⭐ Очки: <span id="score">0</span></div>
+    <div class="hud-item">❓ Вопрос: <span id="qnum">1</span>/10</div>
+    <div class="hud-item">🔥 Streak: <span id="streak">0</span></div>
+  </div>
+
+  <div class="dots" id="dots"></div>
+
+  <div class="timer-wrap"><div class="timer-bar" id="timer-bar"></div></div>
+
+  <div class="card">
+    <div class="arabic-letter" id="letter"></div>
+    <div class="transliteration" id="translit"></div>
+  </div>
+
+  <div class="options" id="options"></div>
+  <div class="feedback" id="feedback"></div>
+</div>
+
+<!-- END SCREEN -->
+<div class="screen" id="screen-end">
+  <div class="big-emoji" id="end-emoji">🎉</div>
+  <div class="level-badge" id="end-badge">Отлично!</div>
+  <h2>Игра окончена!</h2>
+  <p id="end-msg"></p>
+  <div class="score-grid">
+    <div class="score-item"><div class="val" id="end-score">0</div><div class="lbl">Очков</div></div>
+    <div class="score-item"><div class="val" id="end-correct">0</div><div class="lbl">Правильно</div></div>
+    <div class="score-item"><div class="val" id="end-streak">0</div><div class="lbl">Макс стрик</div></div>
+  </div>
+  <div>
+    <button class="btn" onclick="startGame(lastMode)">🔄 Ещё раз</button>
+    <button class="btn btn-outline" onclick="showStart()">🏠 Меню</button>
+  </div>
+</div>
+
+<script>
+const letters = [
+  {letter:'ا', name:'Алиф', translit:'alif'},
+  {letter:'ب', name:'Ба', translit:'ba'},
+  {letter:'ت', name:'Та', translit:'ta'},
+  {letter:'ث', name:'Са', translit:'tha'},
+  {letter:'ج', name:'Джим', translit:'jim'},
+  {letter:'ح', name:'Ха', translit:'ha'},
+  {letter:'خ', name:'Хa (خ)', translit:'kha'},
+  {letter:'د', name:'Даль', translit:'dal'},
+  {letter:'ذ', name:'Заль', translit:'dhal'},
+  {letter:'ر', name:'Ра', translit:'ra'},
+  {letter:'ز', name:'Зай', translit:'zay'},
+  {letter:'س', name:'Син', translit:'sin'},
+  {letter:'ش', name:'Шин', translit:'shin'},
+  {letter:'ص', name:'Сад', translit:'sad'},
+  {letter:'ض', name:'Дад', translit:'dad'},
+  {letter:'ط', name:'Та (ط)', translit:'ta (emp)'},
+  {letter:'ظ', name:'Зa (ظ)', translit:'dha (emp)'},
+  {letter:'ع', name:'Айн', translit:'ayn'},
+  {letter:'غ', name:'Гайн', translit:'ghayn'},
+  {letter:'ف', name:'Фа', translit:'fa'},
+  {letter:'ق', name:'Каф (ق)', translit:'qaf'},
+  {letter:'ك', name:'Каф', translit:'kaf'},
+  {letter:'ل', name:'Лам', translit:'lam'},
+  {letter:'م', name:'Мим', translit:'mim'},
+  {letter:'ن', name:'Нун', translit:'nun'},
+  {letter:'ه', name:'Ха (ه)', translit:'ha (end)'},
+  {letter:'و', name:'Вав', translit:'waw'},
+  {letter:'ي', name:'Йа', translit:'ya'},
+];
+
+const TOTAL = 10;
+let score, qIndex, streak, maxStreak, results, timer, timeLeft, mode, lastMode;
+const TIME_EASY = 15, TIME_HARD = 7;
+
+function shuffle(arr){ return [...arr].sort(()=>Math.random()-.5); }
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+function showStart(){ clearInterval(timer); show('screen-start'); }
+
+function startGame(m){
+  mode = lastMode = m;
+  score = qIndex = streak = maxStreak = 0;
+  results = [];
+  show('screen-game');
+  buildDots();
+  nextQuestion();
+}
+
+function buildDots(){
+  const el = document.getElementById('dots');
+  el.innerHTML = Array.from({length:TOTAL},(_,i)=>`<div class="dot" id="dot-${i}"></div>`).join('');
+}
+
+function nextQuestion(){
+  if(qIndex >= TOTAL){ endGame(); return; }
+  clearInterval(timer);
+  document.getElementById('feedback').textContent='';
+  document.getElementById('feedback').className='feedback';
+  document.getElementById('qnum').textContent = qIndex+1;
+
+  // Pick question letter
+  const shuffled = shuffle(letters);
+  const correct = shuffled[0];
+
+  // 4 options
+  const wrong = shuffle(shuffled.slice(1)).slice(0,3);
+  const options = shuffle([correct, ...wrong]);
+
+  document.getElementById('letter').textContent = correct.letter;
+  document.getElementById('translit').textContent = mode==='hard'?'':'/ '+correct.translit+' /';
+
+  const optEl = document.getElementById('options');
+  optEl.innerHTML = options.map(o=>`
+    <button class="opt-btn" onclick="answer(this,'${o.name}','${correct.name}')">${o.name}</button>
+  `).join('');
+
+  // Update current dot
+  document.querySelectorAll('.dot').forEach((d,i)=>{
+    d.classList.remove('current');
+    if(i===qIndex) d.classList.add('current');
+  });
+
+  // Timer
+  const total = mode==='hard'?TIME_HARD:TIME_EASY;
+  timeLeft = total;
+  updateBar(total,total);
+  timer = setInterval(()=>{
+    timeLeft -= .1;
+    updateBar(timeLeft, total);
+    if(timeLeft<=0){ clearInterval(timer); timeUp(correct.name); }
+  },100);
+}
+
+function updateBar(left, total){
+  const pct = Math.max(0,(left/total)*100);
+  const bar = document.getElementById('timer-bar');
+  bar.style.width = pct+'%';
+  bar.style.background = pct>50?'var(--accent)':pct>25?'#f9ca24':'var(--red)';
+}
+
+function answer(btn, chosen, correct){
+  clearInterval(timer);
+  document.querySelectorAll('.opt-btn').forEach(b=>b.disabled=true);
+  const isCorrect = chosen===correct;
+
+  if(isCorrect){
+    btn.classList.add('correct');
+    streak++;
+    maxStreak = Math.max(maxStreak, streak);
+    const bonus = streak>=3?20:0;
+    const timeBonus = Math.round(timeLeft*2);
+    score += 10 + bonus + timeBonus;
+    document.getElementById('score').textContent = score;
+    document.getElementById('streak').textContent = streak;
+    setFeedback(streak>=3?`🔥 Стрик x${streak}! +${10+bonus+timeBonus} очков`:`✅ Правильно! +${10+timeBonus} очков`, true);
+    results.push('correct');
+  } else {
+    btn.classList.add('wrong');
+    streak = 0;
+    document.getElementById('streak').textContent = 0;
+    document.querySelectorAll('.opt-btn').forEach(b=>{ if(b.textContent===correct) b.classList.add('correct'); });
+    setFeedback(`❌ Неверно! Правильно: ${correct}`, false);
+    results.push('wrong');
+  }
+
+  updateDot(qIndex, isCorrect);
+  qIndex++;
+  setTimeout(nextQuestion, 1200);
+}
+
+function timeUp(correct){
+  document.querySelectorAll('.opt-btn').forEach(b=>{ b.disabled=true; if(b.textContent===correct) b.classList.add('correct'); });
+  streak=0; document.getElementById('streak').textContent=0;
+  setFeedback(`⏰ Время вышло! Правильно: ${correct}`, false);
+  results.push('wrong');
+  updateDot(qIndex, false);
+  qIndex++;
+  setTimeout(nextQuestion, 1400);
+}
+
+function setFeedback(msg, ok){
+  const el = document.getElementById('feedback');
+  el.textContent = msg;
+  el.className = 'feedback '+(ok?'correct':'wrong');
+}
+
+function updateDot(i, ok){
+  const dot = document.getElementById('dot-'+i);
+  dot.classList.remove('current');
+  dot.classList.add(ok?'correct':'wrong');
+}
+
+function endGame(){
+  clearInterval(timer);
+  const correct = results.filter(r=>r==='correct').length;
+  const pct = correct/TOTAL;
+  document.getElementById('end-score').textContent = score;
+  document.getElementById('end-correct').textContent = correct+'/'+TOTAL;
+  document.getElementById('end-streak').textContent = maxStreak;
+
+  let emoji, badge, msg;
+  if(pct>=.9){emoji='🏆';badge='Мастер!';msg='Ты отлично знаешь арабский алфавит! Попробуй сложный режим?';}
+  else if(pct>=.7){emoji='🎉';badge='Отлично!';msg='Очень хороший результат! Ещё немного практики — и ты мастер!';}
+  else if(pct>=.5){emoji='👍';badge='Хорошо!';msg='Неплохо! Продолжай практиковаться и результат станет лучше.';}
+  else{emoji='📚';badge='Учись дальше!';msg='Не расстраивайся — арабский алфавит требует практики. Попробуй ещё раз!';}
+
+  document.getElementById('end-emoji').textContent = emoji;
+  document.getElementById('end-badge').textContent = badge;
+  document.getElementById('end-msg').textContent = msg;
+  show('screen-end');
+}
+</script>
+</body>
+</html>
